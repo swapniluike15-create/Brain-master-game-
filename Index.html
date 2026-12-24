@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brain Master</title>
+
+<style>
+body {
+  background: #172554;
+  color: white;
+  font-family: Arial;
+  text-align: center;
+  padding: 15px;
+}
+
+h1 { color: #fbbf24; }
+
+.info {
+  display: flex;
+  justify-content: space-around;
+  margin: 15px 0;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  max-width: 340px;
+  margin: auto;
+}
+
+.tile {
+  background: #fbbf24;
+  color: #172554;
+  border: none;
+  border-radius: 10px;
+  aspect-ratio: 1;
+  font-size: 28px;
+  font-weight: bold;
+}
+
+.empty {
+  background: #334155;
+}
+
+button.control {
+  margin: 10px 4px;
+  padding: 12px;
+  border: none;
+  border-radius: 10px;
+  font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🧠 Brain Master</h1>
+<p>Number Puzzle • 50 Levels</p>
+
+<h3 id="level">Level 1 / 50</h3>
+
+<div class="info">
+  <div>चालें<br><b id="moves">0</b></div>
+  <div>समय<br><b id="time">00:00</b></div>
+  <div>खुले लेवल<br><b id="open">1 / 50</b></div>
+</div>
+
+<div class="board" id="board"></div>
+
+<button class="control" onclick="restart()">फिर शुरू करें</button>
+<button class="control" onclick="nextLevel()">अगला लेवल ▶</button>
+
+<h3 id="message">खाली जगह के पास वाला नंबर दबाकर चलाएँ।</h3>
+
+<script>
+let numbers = [];
+let level = 1;
+let unlocked = Number(localStorage.getItem("unlocked") || 1);
+let moves = 0;
+let seconds = 0;
+let timer = null;
+let started = false;
+let won = false;
+let initial = [];
+
+function shuffle() {
+  let a = Array.from({length:16}, (_,i)=>i+1);
+  a[15] = 0;
+
+  let previous = -1;
+
+  for(let i=0; i<20+level*5; i++) {
+    let z = a.indexOf(0);
+    let options = [];
+
+    if(z>=4) options.push(z-4);
+    if(z<12) options.push(z+4);
+    if(z%4!==0) options.push(z-1);
+    if(z%4!==3) options.push(z+1);
+
+    let choices = options.filter(x=>x!==previous);
+    if(!choices.length) choices=options;
+
+    let p=choices[Math.floor(Math.random()*choices.length)];
+
+    [a[z],a[p]]=[a[p],a[z]];
+    previous=z;
+  }
+
+  return a;
+}
+
+function draw() {
+  const board=document.getElementById("board");
+  board.innerHTML="";
+
+  numbers.forEach((n,i)=>{
+    let b=document.createElement("button");
+    b.className="tile"+(n===0?" empty":"");
+    b.textContent=n||"";
+    b.disabled=n===0 || won;
+    b.onclick=()=>move(i);
+    board.appendChild(b);
+  });
+
+  document.getElementById("moves").textContent=moves;
+}
+
+function startTimer() {
+  if(started) return;
+
+  started=true;
+
+  timer=setInterval(()=>{
+    seconds++;
+
+    let min=String(Math.floor(seconds/60)).padStart(2,"0");
+    let sec=String(seconds%60).padStart(2,"0");
+
+    document.getElementById("time").textContent=min+":"+sec;
+  },1000);
+}
+
+function move(i) {
+  if(won) return;
+
+  let z=numbers.indexOf(0);
+
+  let r=Math.floor(i/4);
+  let c=i%4;
+  let zr=Math.floor(z/4);
+  let zc=z%4;
+
+  if(Math.abs(r-zr)+Math.abs(c-zc)!==1) return;
+
+  startTimer();
+
+  [numbers[i],numbers[z]]=[numbers[z],numbers[i]];
+
+  moves++;
+  draw();
+
+  if(numbers.every((v,i)=>v===(i===15?0:i+1))) {
+    won=true;
+    clearInterval(timer);
+
+    if(level<50) {
+      unlocked=Math.max(unlocked,level+1);
+      localStorage.setItem("unlocked",unlocked);
+    }
+
+    document.getElementById("open").textContent=unlocked+" / 50";
+
+    document.getElementById("message").textContent=
+      level===50
+      ? "🏆 सभी 50 लेवल पूरे!"
+      : "🎉 Level "+level+" पूरा! अगला लेवल खुल गया।";
+
+    draw();
+  }
+}
+
+function begin(n) {
+  clearInterval(timer);
+
+  level=n;
+  moves=0;
+  seconds=0;
+  started=false;
+  won=false;
+
+  document.getElementById("time").textContent="00:00";
+  document.getElementById("level").textContent="Level "+level+" / 50";
+  document.getElementById("open").textContent=unlocked+" / 50";
+  document.getElementById("message").textContent="खाली जगह के पास वाला नंबर दबाकर चलाएँ।";
+
+  numbers=shuffle();
+  initial=numbers.slice();
+
+  draw();
+}
+
+function restart() {
+  clearInterval(timer);
+
+  numbers=initial.slice();
+  moves=0;
+  seconds=0;
+  started=false;
+  won=false;
+
+  document.getElementById("time").textContent="00:00";
+  document.getElementById("message").textContent="लेवल फिर शुरू हुआ।";
+
+  draw();
+}
+
+function nextLevel() {
+  if(level<unlocked && level<50) {
+    begin(level+1);
+  }
+}
+
+begin(1);
+</script>
+
+</body>
+</html>
